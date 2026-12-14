@@ -1,34 +1,57 @@
 """Input data and idle-time calculations for the aircraft-gate problem."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from math import isfinite
 
 
 @dataclass(frozen=True)
 class AircraftGateProblem:
+    """Static aircraft-gate assignment instance (Bolat, eqs. 28-30 notation).
+
+    Flights are sorted by arrival and numbered 1..N (index j-1 in the tuples).
+    Gate k (1..M) is usable between gate_open[k-1] and gate_close[k-1].
+    compatible[j-1][k-1] is the paper's P[j, k].
+    """
+
     arrivals: tuple[float, ...]
     departures: tuple[float, ...]
-    number_of_gates: int
+    gate_open: tuple[float, ...]  # B_k
+    gate_close: tuple[float, ...]  # F_k
+    compatible: tuple[tuple[bool, ...], ...]  # P[j, k]
     horizon: float
 
     def __post_init__(self) -> None:
         arrivals = tuple(self.arrivals)
         departures = tuple(self.departures)
+        gate_open = tuple(self.gate_open)
+        gate_close = tuple(self.gate_close)
+        compatible = tuple(tuple(row) for row in self.compatible)
         object.__setattr__(self, "arrivals", arrivals)
         object.__setattr__(self, "departures", departures)
+        object.__setattr__(self, "gate_open", gate_open)
+        object.__setattr__(self, "gate_close", gate_close)
+        object.__setattr__(self, "compatible", compatible)
 
         if len(arrivals) != len(departures):
             raise ValueError("arrivals and departures must have the same length")
-        if isinstance(self.number_of_gates, bool) or not isinstance(
-            self.number_of_gates, int
-        ):
-            raise TypeError("number_of_gates must be an integer")
-        if self.number_of_gates < 1:
-            raise ValueError("number_of_gates must be positive")
-        if len(arrivals) < self.number_of_gates:
-            raise ValueError("P3 requires at least one flight per gate")
+        if not gate_open:
+            raise ValueError("at least one gate is required")
+        if len(gate_open) != len(gate_close):
+            raise ValueError("gate_open and gate_close must have the same length")
         if not isfinite(self.horizon) or self.horizon < 0:
             raise ValueError("horizon must be a finite, non-negative number")
+        for gate, (opens, closes) in enumerate(
+            zip(gate_open, gate_close, strict=True), start=1
+        ):
+            if not (0 <= opens <= closes <= self.horizon):
+                raise ValueError(
+                    f"gate {gate} must satisfy 0 <= open <= close <= horizon"
+                )
+        if len(compatible) != len(arrivals) or any(
+            len(row) != len(gate_open) for row in compatible
+        ):
+            raise ValueError("compatible must be a flights x gates matrix")
 
         for flight, (arrival, departure) in enumerate(
             zip(arrivals, departures, strict=True), start=1
@@ -42,6 +65,40 @@ class AircraftGateProblem:
                 )
             if flight > 1 and arrival < arrivals[flight - 2]:
                 raise ValueError("flights must be sorted by non-decreasing arrival time")
+
+    @classmethod
+    def homogeneous(
+        cls,
+        arrivals: Sequence[float],
+        departures: Sequence[float],
+        number_of_gates: int,
+        horizon: float,
+    ) -> "AircraftGateProblem":
+        """Identical gates: all open for the whole horizon, all flights allowed."""
+        if isinstance(number_of_gates, bool) or not isinstance(number_of_gates, int):
+            raise TypeError("number_of_gates must be an integer")
+        if number_of_gates < 1:
+            raise ValueError("number_of_gates must be positive")
+        return cls(
+            arrivals=tuple(arrivals),
+            departures=tuple(departures),
+            gate_open=(0.0,) * number_of_gates,
+            gate_close=(float(horizon),) * number_of_gates,
+            compatible=((True,) * number_of_gates,) * len(arrivals),
+            horizon=horizon,
+        )
+
+    @property
+    def number_of_gates(self) -> int:
+        return len(self.gate_open)
+
+    @property
+    def is_homogeneous(self) -> bool:
+        return (
+            all(opens == 0 for opens in self.gate_open)
+            and all(closes == self.horizon for closes in self.gate_close)
+            and all(all(row) for row in self.compatible)
+        )
 
     @property
     def number_of_flights(self) -> int:
@@ -101,7 +158,7 @@ def paper_example() -> AircraftGateProblem:
         (23, 28),
         (24, 28),
     )
-    return AircraftGateProblem(
+    return AircraftGateProblem.homogeneous(
         arrivals=tuple(arrival for arrival, _ in flights),
         departures=tuple(departure for _, departure in flights),
         number_of_gates=3,

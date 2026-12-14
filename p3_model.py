@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Hashable, Literal
 
-from p3_problem import AircraftGateProblem
+from problem import AircraftGateProblem
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,10 @@ class BinaryLinearModel:
 
 def build_p3_model(problem: AircraftGateProblem) -> BinaryLinearModel:
     """Create the solver-neutral P3 formulation from problem data."""
+    if not problem.is_homogeneous:
+        raise ValueError("P3 requires identical gates; use P5 for heterogeneous gates")
+    if problem.number_of_flights < problem.number_of_gates:
+        raise ValueError("P3 requires at least one flight per gate")
     end = problem.number_of_flights + 1
     idle_periods = problem.idle_periods
     variables = tuple(

@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 from gurobipy import GRB, Model, quicksum
 
 from p3_model import BinaryLinearModel, build_p3_model
-from p3_problem import paper_example
+from problem import paper_example
 
 
 @dataclass(frozen=True)
