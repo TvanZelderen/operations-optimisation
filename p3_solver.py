@@ -7,7 +7,8 @@ import matplotlib.pyplot as plt
 from gurobipy import GRB, Model, quicksum
 
 from p3_model import BinaryLinearModel, build_p3_model
-from problem import paper_example
+from problem import AircraftGateProblem, paper_example
+from solution import Solution
 
 
 @dataclass(frozen=True)
@@ -137,33 +138,24 @@ def solve_paper_example() -> None:
             f"paper example objective was 52, got {solution.objective_value:g}"
         )
 
-    end = problem.number_of_flights + 1
-    active_arcs = {
-        arc
-        for arc, value in solution.variable_values.items()
-        if value > 0.5
-    }
-    successors = {
-        i: j for i, j in active_arcs if i != 0 and j != end
-    }
-    starts = sorted(j for i, j in active_arcs if i == 0 and j != end)
+    active_arcs = [arc for arc, value in solution.variable_values.items() if value > 0.5]
+    result = Solution.from_arcs(problem, active_arcs)
 
-    print(f"Optimal sum of squared idle times: {solution.objective_value:.0f}")
-    assignments: dict[int, list[int]] = {}
-    for gate, first_flight in enumerate(starts, start=1):
-        sequence = [first_flight]
-        while sequence[-1] in successors:
-            sequence.append(successors[sequence[-1]])
-        assignments[gate] = sequence
-        flight_numbers = ", ".join(str(flight) for flight in sequence)
-        print(f"Gate {gate}: flights {flight_numbers}")
+    violations = result.violations(problem)
+    if violations:
+        raise RuntimeError(f"Extracted solution is infeasible: {violations}")
+    recomputed = result.objective(problem)
+    if abs(recomputed - solution.objective_value) > 1e-6:
+        raise AssertionError(
+            f"model objective {solution.objective_value:g} != "
+            f"recomputed objective {recomputed:g}"
+        )
 
-    if sorted(flight for sequence in assignments.values() for flight in sequence) != list(
-        range(1, problem.number_of_flights + 1)
-    ):
-        raise RuntimeError("The solution does not assign every flight exactly once")
+    print(f"Optimal sum of squared idle times: {recomputed:.0f}")
+    for gate, sequence in result.assignments.items():
+        print(f"Gate {gate}: flights {', '.join(map(str, sequence))}")
 
-    visualize_assignment(problem, assignments, solution.objective_value)
+    visualize_assignment(problem, result.assignments, solution.objective_value)
 
 
 if __name__ == "__main__":
