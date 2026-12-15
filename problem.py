@@ -4,6 +4,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from math import isfinite
 
+# Aircraft and gate size classes. A flight fits any gate of its own size or larger.
+SMALL, MEDIUM, LARGE = 1, 2, 3
+SIZES = (SMALL, MEDIUM, LARGE)
+
 
 @dataclass(frozen=True)
 class AircraftGateProblem:
@@ -12,6 +16,14 @@ class AircraftGateProblem:
     Flights are sorted by arrival and numbered 1..N (index j-1 in the tuples).
     Gate k (1..M) is usable between gate_open[k-1] and gate_close[k-1].
     compatible[j-1][k-1] is the paper's P[j, k].
+
+    Extensions beyond the paper (all optional; the defaults reproduce it):
+    buffer[k-1]: blocks a gate needs between a departure and the next arrival
+        (taxi-in / pushback). It is also the length of gate k's pushback window.
+    pushback_blocks[k-1]: gates whose aircraft cannot push back while gate k is
+        pushing back, i.e. during [departure, departure + buffer[k-1]).
+    flight_size, gate_size: size classes (SMALL/MEDIUM/LARGE), or () if unknown.
+    gate_labels: display names such as "A3"; default "1".."M".
     """
 
     arrivals: tuple[float, ...]
@@ -20,6 +32,11 @@ class AircraftGateProblem:
     gate_close: tuple[float, ...]  # F_k
     compatible: tuple[tuple[bool, ...], ...]  # P[j, k]
     horizon: float
+    buffer: tuple[int, ...] = ()
+    pushback_blocks: tuple[tuple[int, ...], ...] = ()
+    flight_size: tuple[int, ...] = ()
+    gate_size: tuple[int, ...] = ()
+    gate_labels: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         arrivals = tuple(self.arrivals)
@@ -32,6 +49,7 @@ class AircraftGateProblem:
         object.__setattr__(self, "gate_open", gate_open)
         object.__setattr__(self, "gate_close", gate_close)
         object.__setattr__(self, "compatible", compatible)
+        self._normalise_extensions(len(gate_open), len(arrivals))
 
         if len(arrivals) != len(departures):
             raise ValueError("arrivals and departures must have the same length")
@@ -65,6 +83,38 @@ class AircraftGateProblem:
                 )
             if flight > 1 and arrival < arrivals[flight - 2]:
                 raise ValueError("flights must be sorted by non-decreasing arrival time")
+
+    def _normalise_extensions(self, gates: int, flights: int) -> None:
+        """Fill in defaults for the optional fields and validate them."""
+        buffer = tuple(self.buffer) or (0,) * gates
+        if len(buffer) != gates or any(b < 0 for b in buffer):
+            raise ValueError("buffer must hold one non-negative value per gate")
+
+        blocks = tuple(tuple(row) for row in self.pushback_blocks) or ((),) * gates
+        if len(blocks) != gates:
+            raise ValueError("pushback_blocks must hold one entry per gate")
+        for gate, blocked in enumerate(blocks, start=1):
+            if any(not 1 <= other <= gates or other == gate for other in blocked):
+                raise ValueError(f"pushback_blocks of gate {gate} names an invalid gate")
+
+        flight_size = tuple(self.flight_size)
+        gate_size = tuple(self.gate_size)
+        if flight_size and len(flight_size) != flights:
+            raise ValueError("flight_size must be empty or hold one size per flight")
+        if gate_size and len(gate_size) != gates:
+            raise ValueError("gate_size must be empty or hold one size per gate")
+        if any(size not in SIZES for size in flight_size + gate_size):
+            raise ValueError("sizes must be SMALL, MEDIUM or LARGE")
+
+        labels = tuple(self.gate_labels) or tuple(str(k) for k in range(1, gates + 1))
+        if len(labels) != gates or len(set(labels)) != gates:
+            raise ValueError("gate_labels must hold one unique label per gate")
+
+        object.__setattr__(self, "buffer", buffer)
+        object.__setattr__(self, "pushback_blocks", blocks)
+        object.__setattr__(self, "flight_size", flight_size)
+        object.__setattr__(self, "gate_size", gate_size)
+        object.__setattr__(self, "gate_labels", labels)
 
     @classmethod
     def homogeneous(

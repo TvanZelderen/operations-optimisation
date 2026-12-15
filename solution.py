@@ -83,18 +83,47 @@ class Solution:
                     problems.append(f"flight {flight} arrives before gate {gate} opens")
                 if problem.departures[flight - 1] > problem.gate_close[gate - 1]:
                     problems.append(f"flight {flight} departs after gate {gate} closes")
-                if previous is not None and (
-                    problem.arrivals[flight - 1] < problem.departures[previous - 1]
-                ):
-                    problems.append(
-                        f"gate {gate}: flight {flight} overlaps flight {previous}"
-                    )
+                if previous is not None:
+                    arrival = problem.arrivals[flight - 1]
+                    free_at = problem.departures[previous - 1]
+                    if arrival < free_at:
+                        problems.append(
+                            f"gate {gate}: flight {flight} overlaps flight {previous}"
+                        )
+                    elif arrival < free_at + problem.buffer[gate - 1]:
+                        problems.append(
+                            f"gate {gate}: flight {flight} arrives within buffer "
+                            f"after flight {previous}"
+                        )
                 previous = flight
 
         for flight in range(1, problem.number_of_flights + 1):
             if flight not in seen:
                 problems.append(f"flight {flight} is not assigned")
+        problems.extend(self._pushback_conflicts(problem))
         return problems
+
+    def _pushback_conflicts(self, problem: AircraftGateProblem) -> list[str]:
+        """A pushback at gate k blocks departures at pushback_blocks[k] meanwhile."""
+        conflicts: list[str] = []
+        for gate, blocked_gates in enumerate(problem.pushback_blocks, start=1):
+            window = problem.buffer[gate - 1]
+            if window <= 0:
+                continue
+            for pusher in self.assignments.get(gate, ()):
+                if not 1 <= pusher <= problem.number_of_flights:
+                    continue
+                start = problem.departures[pusher - 1]
+                for other_gate in blocked_gates:
+                    for other in self.assignments.get(other_gate, ()):
+                        if not 1 <= other <= problem.number_of_flights:
+                            continue
+                        if start <= problem.departures[other - 1] < start + window:
+                            conflicts.append(
+                                f"flight {other} at gate {other_gate} pushes back "
+                                f"while flight {pusher} at gate {gate} pushes back"
+                            )
+        return conflicts
 
     def is_feasible(self, problem: AircraftGateProblem) -> bool:
         return not self.violations(problem)
