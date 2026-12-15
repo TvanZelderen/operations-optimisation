@@ -6,9 +6,8 @@ from typing import Hashable
 from gurobipy import GRB, Model, quicksum
 
 from p3_model import BinaryLinearModel, build_p3_model
-from problem import paper_example
+from problem import AircraftGateProblem
 from solution import Solution
-from viz import visualize_assignment
 
 
 @dataclass(frozen=True)
@@ -63,36 +62,19 @@ def solve_with_gurobi(linear_model: BinaryLinearModel) -> BinarySolution:
     )
 
 
-def solve_paper_example() -> None:
-    problem = paper_example()
-    print(problem.format_idle_time_matrix())
+def solve_p3(problem: AircraftGateProblem) -> Solution:
+    """Solve P3 for an identical-gate problem and return a checked Solution."""
+    result = solve_with_gurobi(build_p3_model(problem))
+    active_arcs = [arc for arc, value in result.variable_values.items() if value > 0.5]
+    solution = Solution.from_arcs(problem, active_arcs)
 
-    formulation = build_p3_model(problem)
-    solution = solve_with_gurobi(formulation)
-    if abs(solution.objective_value - 52) > 1e-6:
-        raise AssertionError(
-            f"paper example objective was 52, got {solution.objective_value:g}"
-        )
-
-    active_arcs = [arc for arc, value in solution.variable_values.items() if value > 0.5]
-    result = Solution.from_arcs(problem, active_arcs)
-
-    violations = result.violations(problem)
+    violations = solution.violations(problem)
     if violations:
         raise RuntimeError(f"Extracted solution is infeasible: {violations}")
-    recomputed = result.objective(problem)
-    if abs(recomputed - solution.objective_value) > 1e-6:
+    recomputed = solution.objective(problem)
+    if abs(recomputed - result.objective_value) > 1e-6:
         raise AssertionError(
-            f"model objective {solution.objective_value:g} != "
+            f"model objective {result.objective_value:g} != "
             f"recomputed objective {recomputed:g}"
         )
-
-    print(f"Optimal sum of squared idle times: {recomputed:.0f}")
-    for gate, sequence in result.assignments.items():
-        print(f"Gate {gate}: flights {', '.join(map(str, sequence))}")
-
-    visualize_assignment(problem, result.assignments, solution.objective_value)
-
-
-if __name__ == "__main__":
-    solve_paper_example()
+    return solution
