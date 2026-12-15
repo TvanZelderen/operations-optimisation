@@ -1,16 +1,21 @@
 """Plotting for aircraft-gate assignments (independent of any solver)."""
 
+from datetime import datetime
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 
 from problem import AircraftGateProblem
+
+PICTURES_DIR = Path(__file__).resolve().parent / "pictures"
 
 
 def visualize_assignment(
     problem: AircraftGateProblem,
     assignments: dict[int, list[int]],
     objective_value: float,
-) -> None:
-    """Plot assigned flights as time intervals on one lane per gate."""
+) -> Path:
+    """Save and display assigned flights as time intervals on one lane per gate."""
     fig, ax = plt.subplots(figsize=(12, max(4, 0.7 * problem.number_of_gates)))
     colors = plt.get_cmap("tab10")
 
@@ -61,9 +66,14 @@ def visualize_assignment(
     )
     ax.set_xlabel("Time units")
     ax.set_ylabel("Gate")
-    ax.set_title(f"P3 aircraft-gate assignment (objective {objective_value:.0f})")
+    ax.set_title(f"Aircraft-gate assignment (objective {objective_value:.0f})")
     ax.grid(axis="x", linestyle="--", alpha=0.6)
     ax.set_axisbelow(True)
     ax.legend(loc="best", framealpha=0.5)
     fig.tight_layout()
+    PICTURES_DIR.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    output_path = PICTURES_DIR / f"aircraft_gate_assignment_{timestamp}.png"
+    fig.savefig(output_path, bbox_inches="tight")
     plt.show()
+    return output_path
