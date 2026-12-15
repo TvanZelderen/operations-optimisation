@@ -1,22 +1,16 @@
-"""Simulator behaviour. The simulator is not implemented yet: every test here
-is a strict xfail on NotImplementedError. Once `simulate` exists, a test that
-passes is reported as XPASS (strict: the run fails) and a wrong answer as a
-real failure. Remove `pytestmark` when simulator.py is done.
-
-Time is in 5-minute blocks; see simulator.py for the event rules.
+"""Simulator behaviour. Time is in 5-minute blocks; see simulator.py for the
+event rules.
 """
 
 from dataclasses import replace
 
 import pytest
 
+from generate import generate_airport
 from problem import AircraftGateProblem, paper_example
-from simulator import Realisation, simulate
+from sampler import sample_realisation
+from simulator import Realisation, SimulationResult, simulate
 from solution import Solution
-
-pytestmark = pytest.mark.xfail(
-    raises=NotImplementedError, strict=True, reason="simulator not implemented yet"
-)
 
 
 # --- On-time replay -----------------------------------------------------------
@@ -243,3 +237,48 @@ def test_blocked_pushback_delays_the_next_flight_at_that_gate():
     assert result.pushback[:2] == (6, 5)
     assert result.gate_in[2] == 6
     assert result.waits[2] == 1
+
+
+# --- Realised schedules obey the rules ----------------------------------------
+# The generator's own plan under random delays, on every airport preset.
+
+def realised_violations(problem: AircraftGateProblem, result: SimulationResult) -> list[str]:
+    problems = []
+    for j in range(problem.number_of_flights):
+        k = result.gate[j]
+        if not problem.compatible[j][k - 1]:
+            problems.append(f"flight {j + 1} at incompatible gate {k}")
+        if result.gate_in[j] < result.actual_arrival[j]:
+            problems.append(f"flight {j + 1} at the gate before it arrived")
+        if result.pushback[j] <= result.gate_in[j]:
+            problems.append(f"flight {j + 1} left before it turned around")
+    for k, flights in result.solution(problem).assignments.items():
+        for previous, flight in zip(flights, flights[1:]):
+            if result.gate_in[flight - 1] < result.pushback[previous - 1] + problem.buffer[k - 1]:
+                problems.append(f"gate {k}: flight {flight} entered too early")
+    for h, blocked in enumerate(problem.pushback_blocks, start=1):
+        window = problem.buffer[h - 1]
+        for i in (i for i, g in enumerate(result.gate) if g == h):
+            for j in (j for j, g in enumerate(result.gate) if g in blocked):
+                if result.pushback[i] <= result.pushback[j] < result.pushback[i] + window:
+                    problems.append(f"flight {j + 1} pushed back into flight {i + 1}'s window")
+    return problems
+
+
+@pytest.mark.parametrize("preset", ["TH", "TN", "SH", "MH", "LN"])
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_realised_schedule_obeys_the_rules(preset, seed):
+    problem, plan = generate_airport(preset, seed=seed)
+    realisation = sample_realisation(problem, seed=seed, sd=2)  # harsher than default
+    result = simulate(problem, plan, realisation)
+    assert realised_violations(problem, result) == []
+    assert result.total_wait >= 0
+
+
+@pytest.mark.parametrize("preset", ["TN", "MN"])
+def test_generated_plan_replays_unchanged_when_on_time(preset):
+    problem, plan = generate_airport(preset, seed=0)
+    result = simulate(problem, plan)
+    assert result.total_wait == 0
+    assert result.reassigned(plan) == ()
+    assert result.objective(problem) == pytest.approx(plan.objective(problem))

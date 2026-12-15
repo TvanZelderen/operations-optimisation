@@ -17,7 +17,7 @@ Scope changed: tests, problem data and generator first; the simulator itself is 
 - Done: Task 1 (buffer field and referee rule), plus pushback blocking (`pushback_blocks`, referee rule), sizes and gate labels on the problem, the airport generator (`generate_airport`), and Task 5 (sampler).
 - Tests written, strict xfail until implemented: Tasks 2–4 in `tests/test_simulator.py`, extended with pushback-blocking and compatibility cases. `simulator.py` holds the interface and the event rules in its docstring.
 - New: `tests/test_scenarios.py` (every solver × scenario, P3 limits as strict xfail, P5/GA skipped until `p5_solver.solve_p5` / `ga_solver.solve_ga` exist) and `tests/brute_force.py` (oracle).
-- Remaining: implement `simulate` and the `SimulationResult` methods, add the `Solution.idle_times` time override, then delete `pytestmark` in `tests/test_simulator.py`.
+- ~~Remaining: implement `simulate` and the `SimulationResult` methods, add the `Solution.idle_times` time override, then delete `pytestmark` in `tests/test_simulator.py`.~~ Done the same day, along with the tiny airport preset ("T") and the P3 relax-solve-replay run in `main.py`.
 
 ## Global Constraints
 

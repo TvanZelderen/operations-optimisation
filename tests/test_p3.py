@@ -79,3 +79,18 @@ def test_max_simultaneous_flights():
     # Back-to-back flights (arrival == previous departure) do not overlap.
     back_to_back = AircraftGateProblem.homogeneous([0, 5], [5, 10], 1, 10)
     assert back_to_back.max_simultaneous_flights == 1
+
+
+# --- P3 on an airport: relax, solve, replay ------------------------------------
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_p3_plan_for_relaxed_airport_replays_on_the_real_one(seed):
+    from generate import generate_airport
+    from simulator import simulate
+
+    problem, _ = generate_airport("TN", seed=seed)
+    plan = solve_p3(problem.identical_gates())
+    result = simulate(problem, plan)
+    assert len(result.gate) == problem.number_of_flights
+    assert all(problem.compatible[j][k - 1] for j, k in enumerate(result.gate))
+    assert result.objective(problem) >= plan.objective(problem.identical_gates())

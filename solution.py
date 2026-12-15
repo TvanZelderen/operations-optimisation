@@ -1,6 +1,6 @@
 """Solver-independent solution type, with its own objective and feasibility check."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from problem import AircraftGateProblem
@@ -40,22 +40,39 @@ class Solution:
             assignments[gate] = ()
         return cls(assignments)
 
-    def idle_times(self, problem: AircraftGateProblem) -> list[float]:
-        """All N + M idle periods, including those of empty gates."""
+    def idle_times(
+        self,
+        problem: AircraftGateProblem,
+        arrivals: Sequence[float] | None = None,
+        departures: Sequence[float] | None = None,
+    ) -> list[float]:
+        """All N + M idle periods, including those of empty gates.
+
+        arrivals/departures override the scheduled times (e.g. realised gate-in
+        and pushback times from the simulator). A gate's final idle period is
+        clipped at 0 when its last flight overruns the gate's closing time.
+        """
+        arrivals = problem.arrivals if arrivals is None else arrivals
+        departures = problem.departures if departures is None else departures
         idle: list[float] = []
         for gate in range(1, problem.number_of_gates + 1):
             opens = problem.gate_open[gate - 1]
             closes = problem.gate_close[gate - 1]
             previous_end = opens
             for flight in self.assignments.get(gate, ()):
-                idle.append(problem.arrivals[flight - 1] - previous_end)
-                previous_end = problem.departures[flight - 1]
-            idle.append(closes - previous_end)
+                idle.append(arrivals[flight - 1] - previous_end)
+                previous_end = departures[flight - 1]
+            idle.append(max(0, closes - previous_end))
         return idle
 
-    def objective(self, problem: AircraftGateProblem) -> float:
+    def objective(
+        self,
+        problem: AircraftGateProblem,
+        arrivals: Sequence[float] | None = None,
+        departures: Sequence[float] | None = None,
+    ) -> float:
         """Sum of squared idle times (the objective of P3 and P5)."""
-        return sum(t * t for t in self.idle_times(problem))
+        return sum(t * t for t in self.idle_times(problem, arrivals, departures))
 
     def violations(self, problem: AircraftGateProblem) -> list[str]:
         """Human-readable list of broken rules; empty means feasible."""
