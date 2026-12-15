@@ -1,4 +1,5 @@
 \ LP format - for model browsing. Use MPS format to capture full model detail.
+\ Signature: 0x373d25a06fa31b06
 Minimize
   49.5 x[0,1,1] + 54 x[0,2,1] + 48 x[0,3,1] + 47.5 x[0,4,1] + 21.5 x[0,5,1]
    + 58.5 x[0,6,1] + 38 x[0,7,1] + 57.5 x[0,8,1] + 49.5 x[1,0,1]
