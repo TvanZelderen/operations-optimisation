@@ -7,7 +7,7 @@ from viz import visualize_assignment
 
 # ---- Switches ---------------------------------------------------------------
 SOURCE = "generated"  # "paper" = Appendix 1 example, "generated" = random instance
-PRESET = "SH"     # generated only: size S/M/L + utilization U/N/H, e.g. "LH"
+PRESET = "LH"     # generated only: size S/M/L + utilization U/N/H, e.g. "LH"
 SEED = 1          # generated only: same seed gives the same instance
 SHOW_PLOT = True
 # -----------------------------------------------------------------------------
