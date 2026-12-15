@@ -101,6 +101,27 @@ class AircraftGateProblem:
         )
 
     @property
+    def max_simultaneous_flights(self) -> int:
+        """Most flights on the ground at once (Property 1 of the paper).
+
+        Intervals are half-open: a flight arriving exactly when another departs
+        does not overlap it, matching the I[i, j] feasibility rule.
+        """
+        return max(
+            (
+                sum(
+                    1
+                    for i, (arrival, departure) in enumerate(
+                        zip(self.arrivals, self.departures)
+                    )
+                    if arrival <= time and (time < departure or i == j)
+                )
+                for j, time in enumerate(self.arrivals)
+            ),
+            default=0,
+        )
+
+    @property
     def number_of_flights(self) -> int:
         return len(self.arrivals)
 

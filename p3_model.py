@@ -36,6 +36,11 @@ def build_p3_model(problem: AircraftGateProblem) -> BinaryLinearModel:
         raise ValueError("P3 requires identical gates; use P5 for heterogeneous gates")
     if problem.number_of_flights < problem.number_of_gates:
         raise ValueError("P3 requires at least one flight per gate")
+    if problem.max_simultaneous_flights > problem.number_of_gates:
+        raise ValueError(
+            f"infeasible: {problem.max_simultaneous_flights} flights are "
+            f"simultaneous on the ground but only {problem.number_of_gates} gates exist"
+        )
     end = problem.number_of_flights + 1
     idle_periods = problem.idle_periods
     variables = tuple(
