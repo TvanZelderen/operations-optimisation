@@ -138,6 +138,26 @@ class AircraftGateProblem:
             horizon=horizon,
         )
 
+    def identical_gates(self) -> "AircraftGateProblem":
+        """Relaxation for P3: same flights, identical gates.
+
+        Drops gate windows, compatibility, buffers and pushback blocking; keeps
+        sizes and labels as labels only. A plan for the relaxation can then be
+        checked or replayed on the real problem.
+        """
+        gates = self.number_of_gates
+        return AircraftGateProblem(
+            arrivals=self.arrivals,
+            departures=self.departures,
+            gate_open=(0,) * gates,
+            gate_close=(self.horizon,) * gates,
+            compatible=((True,) * gates,) * self.number_of_flights,
+            horizon=self.horizon,
+            flight_size=self.flight_size,
+            gate_size=self.gate_size,
+            gate_labels=self.gate_labels,
+        )
+
     @property
     def number_of_gates(self) -> int:
         return len(self.gate_open)

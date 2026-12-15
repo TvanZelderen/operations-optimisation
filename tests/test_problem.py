@@ -49,3 +49,15 @@ def test_extensions_do_not_change_homogeneity():
     # P3 ignores buffers and blocking; its own referee check catches the result.
     problem = replace(AircraftGateProblem.homogeneous([0], [5], 2, 10), buffer=(1, 1))
     assert problem.is_homogeneous
+
+
+def test_identical_gates_relaxation_keeps_flights_and_drops_gate_rules():
+    from generate import generate_airport
+
+    problem, _ = generate_airport("TN", seed=0)
+    relaxed = problem.identical_gates()
+    assert relaxed.is_homogeneous
+    assert (relaxed.arrivals, relaxed.departures) == (problem.arrivals, problem.departures)
+    assert relaxed.buffer == (0, 0, 0)
+    assert relaxed.pushback_blocks == ((), (), ())
+    assert relaxed.gate_labels == problem.gate_labels

@@ -61,8 +61,12 @@ def generate_preset(name: str, seed: int | None = None) -> AircraftGateProblem:
 # Gates sit on piers of at most 6. Position 1 is at the terminal end, 6 at the
 # taxiway end; a pushback at position p blocks departures at p-1 and p-2.
 
-PIERS = {"S": 1, "M": 3, "L": 4}  # number of piers per airport size
+PIERS = {"T": 1, "S": 1, "M": 3, "L": 4}  # number of piers per airport size
 PIER_LAYOUT = (SMALL, SMALL, MEDIUM, MEDIUM, LARGE, LARGE)  # gate size by position
+# Tiny airport: half a pier and a 4-hour day, close to the paper's Appendix 1
+# example (10 flights, 3 gates).
+TINY_LAYOUT = (SMALL, MEDIUM, LARGE)
+TINY_HORIZON = 48  # blocks
 PIER_NAMES = "ABCDEFGH"
 BLOCKING_REACH = 2  # gates further in that a pushback blocks
 GATE_BUFFER = {SMALL: 0, MEDIUM: 1, LARGE: 1}  # blocks; also the pushback window
@@ -80,12 +84,14 @@ class Airport:
     pushback_blocks: tuple[tuple[int, ...], ...]
 
 
-def build_airport(piers: int, blocking: bool = True) -> Airport:
-    """Lay out `piers` identical piers (A, B, ...) of PIER_LAYOUT gates."""
+def build_airport(
+    piers: int, blocking: bool = True, layout: tuple[int, ...] = PIER_LAYOUT
+) -> Airport:
+    """Lay out `piers` identical piers (A, B, ...) of `layout` gates."""
     labels, sizes, blocks = [], [], []
     for pier in range(piers):
-        first = pier * len(PIER_LAYOUT) + 1  # gate number of position 1
-        for position, size in enumerate(PIER_LAYOUT, start=1):
+        first = pier * len(layout) + 1  # gate number of position 1
+        for position, size in enumerate(layout, start=1):
             labels.append(f"{PIER_NAMES[pier]}{position}")
             sizes.append(size)
             reach = range(max(1, position - BLOCKING_REACH), position)
@@ -107,13 +113,19 @@ def generate_airport(
 ) -> tuple[AircraftGateProblem, Solution]:
     """Airport instance, e.g. 'MN' = medium airport (3 piers), normal utilization.
 
+    Sizes: T = tiny (3 gates S/M/L, 4-hour day), S = 1 pier, M = 3, L = 4.
+
     Returns the problem and the plan it was built from, which is feasible by
     construction (sizes, buffers and pushback blocking), so a feasible
     assignment is known to exist. The small airport ('S') has no blocking.
     """
     size, utilization = name.upper()
     horizon, idle_range = UTILIZATION[utilization]
-    airport = build_airport(PIERS[size], blocking=size != "S")
+    if size == "T":
+        horizon = TINY_HORIZON
+        airport = build_airport(PIERS[size], layout=TINY_LAYOUT)
+    else:
+        airport = build_airport(PIERS[size], blocking=size != "S")
     rng = random.Random(seed)
 
     flights: list[tuple[int, int, int, int]] = []  # (arrival, departure, gate, size)

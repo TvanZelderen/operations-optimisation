@@ -8,7 +8,7 @@ from generate import (
 )
 from problem import LARGE, MEDIUM, SMALL
 
-AIRPORT_PRESETS = ("SH", "SN", "SU", "MH", "MN", "MU", "LH", "LN", "LU")
+AIRPORT_PRESETS = ("TH", "TN", "TU", "SH", "SN", "SU", "MH", "MN", "MU", "LH", "LN", "LU")
 
 
 @pytest.mark.parametrize(
@@ -93,3 +93,18 @@ def test_airport_times_are_whole_blocks_within_the_horizon():
     times = problem.arrivals + problem.departures
     assert all(isinstance(t, int) for t in times)
     assert all(0 <= t <= problem.horizon for t in times)
+
+
+def test_tiny_airport_is_half_a_pier_with_blocking():
+    problem, _ = generate_airport("TN", seed=0)
+    assert problem.gate_labels == ("A1", "A2", "A3")
+    assert problem.gate_size == (SMALL, MEDIUM, LARGE)
+    assert problem.buffer == (0, 1, 1)
+    assert problem.pushback_blocks == ((), (1,), (2, 1))
+    assert problem.horizon == 48
+
+
+@pytest.mark.parametrize("preset", ["TH", "TN"])
+def test_tiny_airport_is_close_to_the_paper_example_size(preset):
+    sizes = [generate_airport(preset, seed=s)[0].number_of_flights for s in range(20)]
+    assert all(4 <= n <= 25 for n in sizes)
